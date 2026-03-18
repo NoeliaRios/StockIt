@@ -1,0 +1,100 @@
+import { FormEvent, useEffect, useState } from "react";
+import type { Product, SaleItemInput } from "@stockflow/types";
+import { createSale, listProducts, listSales } from "../api/endpoints";
+import { DataTable } from "../components/ui/DataTable";
+import { useAuthStore } from "../stores/auth.store";
+
+interface SaleRecord {
+  id: string;
+  totalPrice: string;
+  createdAt: string;
+}
+
+export function SalesPage() {
+  const token = useAuthStore((state) => state.token);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [records, setRecords] = useState<SaleRecord[]>([]);
+  const [productId, setProductId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [price, setPrice] = useState("0");
+  const [items, setItems] = useState<SaleItemInput[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    if (!token) return;
+    setError(null);
+    try {
+      const [productsResult, salesResult] = await Promise.all([listProducts(token), listSales(token)]);
+      setProducts(productsResult.data);
+      setProductId((prev) => prev || productsResult.data[0]?.id || "");
+      setRecords(salesResult.data as SaleRecord[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load sales");
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, [token]);
+
+  const addItem = () => {
+    if (!productId) return;
+    setItems((prev) => [...prev, { productId, quantity: Number(quantity), price: Number(price) }]);
+  };
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!token || items.length === 0) return;
+
+    try {
+      await createSale(token, items);
+      setItems([]);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create sale");
+    }
+  };
+
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl font-bold text-slate-900">Sales</h2>
+
+      <form className="card space-y-3 p-4" onSubmit={create}>
+        <div className="grid gap-2 md:grid-cols-4">
+          <select className="input" value={productId} onChange={(e) => setProductId(e.target.value)}>
+            {products.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.name} ({product.sku})
+              </option>
+            ))}
+          </select>
+          <input className="input" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          <input className="input" type="number" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <button className="btn-muted" type="button" onClick={addItem}>
+            Add Item
+          </button>
+        </div>
+
+        <p className="text-sm text-slate-600">Items: {items.length}</p>
+        <button className="btn-primary" type="submit" disabled={items.length === 0}>
+          Create Sale
+        </button>
+      </form>
+
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+
+      <DataTable
+        columns={[
+          { key: "totalPrice", header: "Total Price" },
+          {
+            key: "createdAt",
+            header: "Created",
+            render: (row) => new Date(row.createdAt).toLocaleString()
+          }
+        ]}
+        rows={records}
+        emptyText="No sales"
+      />
+    </section>
+  );
+}

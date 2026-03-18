@@ -1,0 +1,16 @@
+{
+    "name":  "stockflow",
+    "private":  true,
+    "version":  "0.1.0",
+    "packageManager":  "pnpm@10.0.0",
+    "scripts":  {
+                    "dev":  "pnpm -r --parallel --filter @stockflow/api --filter @stockflow/web dev",
+                    "dev:api":  "pnpm --filter @stockflow/api dev",
+                    "dev:web":  "pnpm --filter @stockflow/web dev",
+                    "build":  "pnpm -r --filter @stockflow/api --filter @stockflow/web build",
+                    "db:generate":  "pnpm --filter @stockflow/database db:generate",
+                    "db:migrate":  "pnpm --filter @stockflow/database db:migrate",
+                    "db:seed":  "pnpm --filter @stockflow/database db:seed",
+                    "db:reset":  "pnpm --filter @stockflow/database prisma migrate reset"
+                }
+}
